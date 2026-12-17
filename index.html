@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Batool Al Shabeeb — Graphic Designer</title>
+<meta name="description" content="Portfolio of Batool Al Shabeeb, graphic designer: brand identity, print and motion graphics.">
+<meta name="theme-color" content="#12090b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://bstudio-sa.github.io/batool/">
+<meta property="og:url" content="https://bstudio-sa.github.io/batool/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="بتول الشبيب — مصممة جرافيك | Batool Al Shabeeb">
+<meta property="og:description" content="الهوية البصرية، المطبوعات والموشن جرافيك · Brand identity, print and motion graphics">
+<meta property="og:image" content="https://bstudio-sa.github.io/batool/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bstudio-sa.github.io/batool/og-image.jpg">
+<meta name="twitter:title" content="بتول الشبيب — مصممة جرافيك | Batool Al Shabeeb">
+<meta name="twitter:description" content="الهوية البصرية، المطبوعات والموشن جرافيك · Brand identity, print and motion graphics">
+<script>try{if(localStorage.getItem('batool-lang')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<nav id="nav" data-i18n-aria="ui.a11yNav">
+  <span class="ui lk n-name" data-i18n="ui.name"></span>
+  <div class="ui n-view" role="group" data-i18n-aria="ui.a11yView">
+    <button type="button" data-view="gallery" class="on" aria-pressed="true" data-i18n="ui.gallery"></button>
+    <button type="button" data-view="grid" aria-pressed="false" data-i18n="ui.grid"></button>
+  </div>
+  <div class="n-logo" lang="ar">بتول</div>
+  <div class="n-right">
+    <button type="button" class="ui lk" data-panel="about" data-i18n="ui.about"></button>
+    <button type="button" class="ui lk" data-panel="resume" data-i18n="ui.resume"></button>
+  </div>
+  <button type="button" class="ui lk n-talk" data-panel="contact" data-i18n="ui.talk"></button>
+  <div class="ui n-lang" role="group" dir="ltr" data-i18n-aria="ui.a11yLang">
+    <button type="button" data-lang="ar" lang="ar" aria-label="العربية">AR</button>
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+  </div>
+</nav>
+
+<div id="labels" aria-hidden="true"></div>
+<ul id="a11y" class="sr" data-i18n-aria="ui.a11yProjects"></ul>
+
+<div id="hud">
+  <h1 id="title" aria-live="polite"></h1>
+  <div id="meta">
+    <span id="count"></span>
+    <span id="rule"><i id="tick"></i></span>
+    <span id="cat"></span>
+  </div>
+  <button type="button" id="cross" data-i18n-aria="ui.a11yJump"></button>
+</div>
+
+<footer id="foot" class="ui">
+  <button type="button" id="sfx" aria-pressed="false">
+    <svg viewBox="0 0 20 14" width="14" height="10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 5h3l4-3.5v11L4 9H1z"/><g class="waves"><path d="M11.5 4.5a3.5 3.5 0 0 1 0 5M14 2.5a6.5 6.5 0 0 1 0 9"/></g></svg>
+    <span data-i18n="ui.sfx"></span>
+  </button>
+  <span class="f-role" data-i18n="ui.role"></span>
+  <span class="f-loc" data-i18n="ui.location"></span>
+  <span class="f-copy" data-i18n="ui.copyright"></span>
+</footer>
+
+<div id="fallback" hidden></div>
+
+<!-- project overlay -->
+<div id="detail" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <div class="d-bar ui">
+    <span id="d-idx"></span>
+    <div class="d-lang n-lang" role="group" dir="ltr" data-i18n-aria="ui.a11yLang">
+      <button type="button" data-lang="ar" lang="ar" aria-label="العربية">AR</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    </div>
+    <button type="button" class="lk" data-close data-i18n="ui.close"></button>
+  </div>
+  <div class="d-scroll" id="d-scroll">
+    <header class="d-head">
+      <div class="d-cover"><img id="d-img" alt=""><div id="d-blocks"></div></div>
+      <div class="d-info">
+        <p class="ui d-kicker" id="d-cat"></p>
+        <h2 id="d-title"></h2>
+        <p class="ui d-sub" data-i18n="ui.overview"></p>
+        <p class="d-text" id="d-overview"></p>
+        <p class="ui d-sub" data-i18n="ui.myRole"></p>
+        <p class="d-text" id="d-role"></p>
+        <a class="d-btn" id="d-link" target="_blank" rel="noopener" hidden></a>
+        <p class="ui d-hint" data-i18n="ui.scrollHint"></p>
+      </div>
+    </header>
+    <section class="d-gallery" id="d-gallery" data-i18n-aria="ui.a11yGallery"></section>
+    <nav class="d-nav" data-i18n-aria="ui.a11yProjects">
+      <button type="button" id="d-prev"><span class="ui" data-i18n="ui.prev"></span><b></b></button>
+      <button type="button" id="d-next"><span class="ui" data-i18n="ui.next"></span><b></b></button>
+    </nav>
+  </div>
+</div>
+
+<!-- panels -->
+<div id="panel" role="dialog" aria-modal="true" hidden>
+  <div class="p-box">
+    <button type="button" class="ui lk p-close" data-close data-i18n="ui.close"></button>
+
+    <div data-body="about" hidden>
+      <p class="ui p-kicker" data-i18n="about.kicker"></p>
+      <div class="p-name"><span lang="ar" class="ar">بتول</span><h3 data-i18n-html="about.nameHtml"></h3></div>
+      <p class="p-lead" data-i18n="about.lead"></p>
+      <dl id="about-rows"></dl>
+    </div>
+
+    <div data-body="resume" hidden>
+      <p class="ui p-kicker" data-i18n="resumePanel.kicker"></p>
+      <h3 data-i18n="resumePanel.title"></h3>
+      <div class="p-links">
+        <a data-cv="ar" href="assets/files/Batool-Al-Shabeeb-CV-AR.pdf" download><span data-i18n="resumePanel.cvAr"></span><small data-i18n="resumePanel.pdf"></small></a>
+        <a data-cv="en" href="assets/files/Batool-Al-Shabeeb-CV-EN.pdf" download><span data-i18n="resumePanel.cvEn"></span><small data-i18n="resumePanel.pdf"></small></a>
+      </div>
+    </div>
+
+    <div data-body="contact" hidden>
+      <p class="ui p-kicker" data-i18n="contact.kicker"></p>
+      <h3 data-i18n-html="contact.titleHtml"></h3>
+      <div class="p-links">
+        <a href="mailto:Batool.shab@hotmail.com"><span data-i18n="contact.email"></span><small dir="ltr">Batool.shab@hotmail.com</small></a>
+        <a href="https://www.linkedin.com/in/batool-al-shabeeb/" target="_blank" rel="noopener"><span data-i18n="contact.linkedin"></span><small dir="ltr">batool-al-shabeeb ↗</small></a>
+        <a href="https://www.instagram.com/b.studiosa/" target="_blank" rel="noopener"><span data-i18n="contact.instagram"></span><small dir="ltr">@b.studiosa ↗</small></a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/projects.js"></script>
+<script src="js/covers.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
