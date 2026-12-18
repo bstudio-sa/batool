@@ -36,9 +36,9 @@ const BY = {
   socfam: W1('socfam', 'social', S, 1080, 1350),
   carousel: Object.assign(W1('car1', 'social', S, 1920, 2400), { id: 'carousel', cover: G + 'car1-c.webp', slides: [{ src: S+'car1.webp', w: 1920, h: 2400 }, { src: S+'car2.webp', w: 1920, h: 2400 }, { src: S+'car3.webp', w: 1920, h: 2400 }, { src: S+'car4.webp', w: 1920, h: 2400 }, { src: S+'car5.webp', w: 1920, h: 2400 }, { src: S+'car6.webp', w: 1920, h: 2400 }, { src: S+'car7.webp', w: 1920, h: 2400 }] })
 };
-const ORDER = ['checkmate', 'ill-char', 'soc01', 'jeep', 'lostintime', 'soc03', 'info27', 'sitar', 'soc07', 'ill-land', 'tamrah', 'soc02',
+const ORDER = ['checkmate', 'ill-char', 'soc01', 'jeep', 'lostintime', 'soc03', 'info27', 'sitar', 'soc07', 'ill-land', 'soc02',
   'woman', 'furniture', 'soc05', 'ghareeb', 'ill-line', 'carousel', 'kufic', 'riyadh', 'soc04', 'ill-deer', 'villa', 'soc08',
-  'tea', 'socfam', 'info28', 'ill-fruit', 'soc06', 'jalees', 'soc09'];
+  'socfam', 'info28', 'ill-fruit', 'soc06', 'jalees', 'soc09'];
 window.GALLERY = ORDER.map(id => BY[id]);
 window.FILTERS = ['all', 'poster', 'ad', 'typography', 'social', 'infographic', 'editorial', 'illustration'];
 
