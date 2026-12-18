@@ -56,7 +56,7 @@ ar: {
     'qutna': {
       title: 'قُطنة',
       category: 'هوية بصرية وتغليف',
-      overview: 'هوية بصرية ومنظومة تغليف لعلامة أعواد قطنية، تقوم على فكرة صغيرة واحدة: قطعة القطن في طرف العود. مشروع أكاديمي.',
+      overview: 'هوية بصرية ومنظومة تغليف لعلامة أعواد قطنية، تقوم على فكرة صغيرة واحدة: قطعة القطن في طرف العود.',
       role: 'تصميم الهوية وفكرة التغليف.',
       sections: [
         { label: 'الفكرة', title: 'قطنة', text: ['«قُطنة» هي قطعة القطن نفسها التي في طرف العود. اسم قصير، مألوف في كل بيت عربي، وسهل النطق والحفظ.', 'زهرة القطن مدمجة في التاء المربوطة فصارت جزءًا من الكلمة، وخمس نقاط معيّنة الشكل توازن التكوين.'] },
@@ -79,8 +79,8 @@ ar: {
       title: 'سنام',
       category: 'شعار وهوية بصرية · مشروع افتراضي',
       overview: 'مشروع افتراضي لهوية علامة عبايات. شعار كتابي عربي بخط ثقيل راسخ، بدرجات بنية من لون الوبر.',
-      role: 'تصميم الشعار والهوية البصرية. التطبيقات معروضة على قوالب موك أب جاهزة.',
-      alts: { 'sanam-facade': 'شعار سنام على واجهة مبنى', 'sanam-card': 'وجه بطاقة أعمال سنام' }
+      role: 'تصميم الشعار والهوية البصرية وتطبيقاتها: الواجهة وبطاقة الأعمال والستيكرات. التطبيقات معروضة على قوالب موك أب جاهزة.',
+      alts: { 'sanam-facade': 'شعار سنام على واجهة مبنى', 'sanam-card': 'وجه بطاقة أعمال سنام', 'sanam-stickers': 'ورقة ستيكرات سنام' }
     },
     'tamrah': {
       title: 'تمرة',
@@ -156,7 +156,7 @@ en: {
     'qutna': {
       title: 'QUTNA',
       category: 'Brand Identity & Packaging',
-      overview: 'A visual identity and packaging system for a cotton-swab brand, built around one small idea: the piece of cotton at the tip of the swab. Academic project.',
+      overview: 'A visual identity and packaging system for a cotton-swab brand, built around one small idea: the piece of cotton at the tip of the swab.',
       role: 'Identity design and packaging concept.',
       sections: [
         { label: 'The idea', title: 'Qutna', text: ['“Qutna” is the small piece of cotton itself, exactly what sits on the tip of a swab. Short, familiar in every Arab home, and easy to say and remember.', 'The cotton flower is built into the ta’ marbuta, so it becomes part of the word. Five diamond dots balance the composition.'] },
@@ -179,8 +179,8 @@ en: {
       title: 'SANAM',
       category: 'Logo & Visual Identity · Concept Project',
       overview: 'A concept identity for an abaya brand. An Arabic wordmark with a heavy, grounded line, set in camel browns.',
-      role: 'Logo design and visual identity. Applications are shown on ready-made mockup templates.',
-      alts: { 'sanam-facade': 'Sanam wordmark on a facade', 'sanam-card': 'Sanam business card, front' }
+      role: 'Logo design and visual identity with its applications: facade, business card and stickers. Applications are shown on ready-made mockup templates.',
+      alts: { 'sanam-facade': 'Sanam wordmark on a facade', 'sanam-card': 'Sanam business card, front', 'sanam-stickers': 'Sanam sticker sheet' }
     },
     'tamrah': {
       title: 'TAMRAH',

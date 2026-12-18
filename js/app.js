@@ -1,15 +1,19 @@
 (() => {
 'use strict';
-const P = window.PROJECTS, N = P.length;
+const ALL = window.GALLERY, CASES = window.PROJECTS;
+const MINLOOP = 8;                       // below this many cards the carousel would repeat itself → grid only
+let P = ALL.slice(), N = P.length;
 const $ = s => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const coverSrc = p => (window.COVERS && window.COVERS[p.id]) || p.cover;
+const coverSrc = p => p.cover;
 const AR_DIG = '٠١٢٣٤٥٦٧٨٩';
-let lang = 'ar';
+let lang = 'ar', userGrid = false, filter = 'all';
 try { if (localStorage.getItem('batool-lang') === 'en') lang = 'en'; } catch (e) {}
 let L = window.I18N[lang], DIR = L.dir === 'rtl' ? -1 : 1;
 const pad = n => { const s = String(n).padStart(2, '0'); return lang === 'ar' ? s.replace(/\d/g, d => AR_DIG[d]) : s; };
-const PT = p => L.projects[p.id];
+const PT = p => L.gallery[p.id];
+const CT = p => L.projects[p.id];
+const go = path => { location.hash = '#/' + path; };
 const fileKey = src => src.split('/').pop().replace(/\.[^.]+$/, '');
 
 /* ── sound ── */
@@ -29,13 +33,13 @@ $('#sfx').addEventListener('click', e => {
   sfxOn = !sfxOn; e.currentTarget.setAttribute('aria-pressed', sfxOn); blip(660);
 });
 
-/* ── project overlay ── */
+/* ── case-study overlay (Identities / Motion / Interactive) ── */
 const det = $('#detail'), dScroll = $('#d-scroll'), dGal = $('#d-gallery'), dBlocks = $('#d-blocks');
-let openIdx = -1, lastFocus = null, closeTimer = 0, io = null;
+let openCase = null, lastFocus = null, closeTimer = 0, io = null;   // openCase = { id, group:[ids], i }
 for (let i = 0; i < 35; i++) dBlocks.appendChild(document.createElement('i'));
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 function media(m, t) {
-  const f = el('figure', 'd-media' + ['half', 'two', 'tall'].filter(k => m[k]).map(k => ' ' + k).join('') + (m.fit === 'contain' ? ' contain' : ''));
+  const f = el('figure', 'd-media' + ['half', 'two', 'tall'].filter(k => m[k]).map(k => ' ' + k).join('') + (m.fit === 'contain' ? ' contain' : '') + (m.pixel ? ' pixel' : ''));
   if (m.bg) f.style.background = m.bg;
   const im = el('img'); im.src = m.src; im.alt = (t.alts && t.alts[fileKey(m.src)]) || ''; im.loading = 'lazy'; im.decoding = 'async';
   f.appendChild(im);
@@ -43,29 +47,21 @@ function media(m, t) {
   if (cap) f.appendChild(el('figcaption', '', cap));
   return f;
 }
-function videoBlock(v) {
-  const box = el('div', 'd-video');
-  const im = el('img'); im.src = v.poster; im.alt = L.ui.videoCover; box.appendChild(im);
-  const b = el('button', 'play'); b.type = 'button'; b.setAttribute('aria-label', L.ui.videoPlay);
-  b.onclick = () => {
-    const vd = el('video'); vd.src = v.src; vd.poster = v.poster; vd.controls = true; vd.playsInline = true; vd.preload = 'auto';
-    box.replaceChildren(vd); vd.play().catch(() => {});
-  };
-  box.appendChild(b); return box;
-}
-function fill(i, keep) {
-  const p = P[i], t = PT(p); openIdx = i;
+const caseById = id => CASES.find(c => c.id === id);
+function fill(keep) {
+  const { id, group, i } = openCase, p = caseById(id), t = CT(p), n = group.length;
   const keepTop = keep ? dScroll.scrollTop : 0, keepMax = dScroll.scrollHeight - dScroll.clientHeight;
-  $('#d-idx').textContent = `${L.ui.projectWord} ${pad(i + 1)} / ${pad(N)}`;
+  $('#d-idx').textContent = `${L.ui.nav[group.sec]}  ${pad(i + 1)} / ${pad(n)}`;
   $('#d-img').src = coverSrc(p); $('#d-img').alt = L.ui.cover + ' ' + t.title;
+  det.classList.toggle('wide', !!p.wide);
   $('#d-cat').textContent = t.category; $('#d-title').textContent = t.title;
   $('#d-overview').textContent = t.overview; $('#d-role').textContent = t.role;
   const ln = $('#d-link');
   ln.hidden = !p.link; if (p.link) { ln.href = p.link; ln.textContent = t.link + (DIR < 0 ? '  ↖' : '  ↗'); }
   dGal.replaceChildren();
-  if (p.video) { const s = el('div', 'd-sec'); s.appendChild(p.video.src ? videoBlock(p.video) : media({ src: p.video.poster }, t)); dGal.appendChild(s); }
+  if (p.video) { const s = el('div', 'd-sec'); s.appendChild(window.Player.make(p.video, L.ui.player, t.alts && t.alts[fileKey(p.video.poster)])); dGal.appendChild(s); }
   (p.sections || []).forEach((sec, k) => {
-    const st = t.sections[k];
+    const st = t.sections && t.sections[k]; if (!st) return;
     const s = el('article', 'd-sec'), h = el('header'), a = el('div'), tx = el('div');
     a.append(el('p', 'ui', `${pad(k + 1)} / ${st.label}`), el('h3', '', st.title));
     (st.text || []).forEach(x => tx.appendChild(el('p', '', x)));
@@ -79,11 +75,17 @@ function fill(i, keep) {
     dGal.appendChild(s);
   });
   if (p.gallery) { const s = el('div', 'd-sec'); p.gallery.forEach(m => s.appendChild(media(m, t))); dGal.appendChild(s); }
+  if (p.link && p.sections) {            // second "play" button at the end of the case
+    const s = el('div', 'd-sec d-cta'); const b = el('a', 'd-btn', t.link + (DIR < 0 ? '  ↖' : '  ↗')); b.href = p.link; b.target = '_blank'; b.rel = 'noopener'; s.appendChild(b); dGal.appendChild(s);
+  }
   if (io) io.disconnect();
   io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { root: dScroll, rootMargin: '120px' });
   dGal.querySelectorAll('.d-media').forEach(x => io.observe(x));
-  $('#d-prev b').textContent = PT(P[(i + N - 1) % N]).title;
-  $('#d-next b').textContent = PT(P[(i + 1) % N]).title;
+  const nav = $('.d-nav'); nav.hidden = n < 2;
+  if (n > 1) {
+    $('#d-prev b').textContent = CT(caseById(group[(i + n - 1) % n])).title;
+    $('#d-next b').textContent = CT(caseById(group[(i + 1) % n])).title;
+  }
   if (keep) {
     dGal.querySelectorAll('.d-media').forEach(x => x.classList.add('in'));
     const max = dScroll.scrollHeight - dScroll.clientHeight;
@@ -97,24 +99,29 @@ function fill(i, keep) {
     c._t = setTimeout(() => c.classList.add('gone'), reduced.matches ? 0 : 300 + Math.random() * 700);
   });
 }
-function openProject(i) {
-  closePanel();
+function showCase(sec, id) {
+  const group = Object.assign([...window.SECTIONS[sec]], { sec });
+  const i = Math.max(0, group.indexOf(id));
+  const already = !det.hidden && openCase && openCase.id === id;
+  openCase = { id, group, i };
+  if (already) return;
   clearTimeout(closeTimer);
   lastFocus = document.activeElement;
-  fill(i); det.hidden = false; void det.offsetWidth; det.classList.add('open');
+  fill(); det.hidden = false; void det.offsetWidth; det.classList.add('open');
   det.querySelector('[data-close]').focus({ preventScroll: true });
   blip(440);
 }
-function closeProject() {
+function hideCase() {
   if (det.hidden) return;
   det.classList.remove('open');
   det.querySelectorAll('video').forEach(v => v.pause());
-  closeTimer = setTimeout(() => { det.hidden = true; dGal.replaceChildren(); openIdx = -1; }, 720);
+  closeTimer = setTimeout(() => { det.hidden = true; dGal.replaceChildren(); openCase = null; }, 720);
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
 }
-det.querySelector('[data-close]').onclick = closeProject;
-$('#d-prev').onclick = () => fill((openIdx + N - 1) % N);
-$('#d-next').onclick = () => fill((openIdx + 1) % N);
+det.querySelector('[data-close]').onclick = () => Router.up();
+const stepCase = d => { const { group, i } = openCase; go(`${group.sec}/${group[(i + d + group.length) % group.length]}`); };
+$('#d-prev').onclick = () => stepCase(-1);
+$('#d-next').onclick = () => stepCase(1);
 
 /* ── panels ── */
 const panel = $('#panel');
@@ -131,13 +138,13 @@ function closePanel() {
   panel.classList.remove('open');
   panelTimer = setTimeout(() => panel.hidden = true, 400);
 }
-document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => openPanel(b.dataset.panel));
-panel.addEventListener('click', e => { if (e.target === panel || e.target.closest('[data-close]')) closePanel(); });
+panel.addEventListener('click', e => { if (e.target === panel || e.target.closest('[data-close]')) Router.up(); });
+const dialogs = () => ['#lb', '#menu', '#panel', '#coll', '#detail', '#page'].map($).filter(d => d && !d.hidden);
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!panel.hidden) closePanel(); else closeProject(); return; }
-  if (e.key === 'Tab') {               // keep focus inside an open dialog
-    const d = !panel.hidden ? panel : !det.hidden ? det : null; if (!d) return;
-    const f = [...d.querySelectorAll('button,a[href],video')].filter(x => x.offsetParent !== null);
+  if (e.key === 'Escape') { if (!document.fullscreenElement) Router.up(); return; }
+  if (e.key === 'Tab') {               // keep focus inside the top open dialog
+    const d = dialogs()[0]; if (!d) return;
+    const f = [...d.querySelectorAll('button,a[href],video,input')].filter(x => x.offsetParent !== null || x.getClientRects().length);
     if (!f.length) return;
     const k = f.indexOf(document.activeElement);
     if (e.shiftKey && k <= 0) { f[f.length - 1].focus(); e.preventDefault(); }
@@ -145,12 +152,6 @@ addEventListener('keydown', e => {
   }
 });
 
-/* accessible project list (keyboard + screen readers) */
-P.forEach((p, i) => {
-  const li = el('li'), b = el('button');
-  b.type = 'button'; b.onclick = () => openProject(i);
-  li.appendChild(b); $('#a11y').appendChild(li);
-});
 
 /* ── language ── */
 const lookup = path => path.split('.').reduce((o, k) => o[k], L);
@@ -167,8 +168,9 @@ function applyText() {
   L.about.rows.forEach(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.appendChild(d); });
   const first = $(`[data-cv="${lang}"]`); first.parentNode.prepend(first);
   [...$('#a11y').querySelectorAll('button')].forEach((b, i) => b.textContent = `${PT(P[i]).title} — ${PT(P[i]).category}`);
+  syncFilterUI();
   document.querySelectorAll('[data-lang]').forEach(b => { const on = b.dataset.lang === lang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  if (openIdx >= 0 && !det.hidden) fill(openIdx, true);
+  if (openCase && !det.hidden) fill(true);
   langHooks.forEach(fn => fn());
 }
 let switching = false;
@@ -185,6 +187,10 @@ function setLang(next) {
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 applyText();
+window.APP = {
+  get L() { return L; }, get lang() { return lang; }, get DIR() { return DIR; }, pad, el, blip, setLang, openPanel, closePanel, showCase, hideCase,
+  onLang: fn => langHooks.push(fn), caseOpen: () => !det.hidden && !!openCase, fileKey
+};
 
 /* ── fallback when WebGL is unavailable ── */
 function fallback() {
@@ -195,7 +201,7 @@ function fallback() {
     const b = el('button'); b.type = 'button';
     const im = el('img'); im.src = coverSrc(p); im.alt = '';
     b.append(im, el('span', '', `${pad(i + 1)}  ${PT(p).title}`));
-    b.onclick = () => openProject(i); f.appendChild(b);
+    b.onclick = () => go('gallery/' + p.id); f.appendChild(b);
   });
 }
 let renderer;
@@ -210,7 +216,7 @@ renderer.autoClear = false;
 const S = window.SHADERS;
 let W = 0, H = 0, dpr = 1, maxDpr = Math.min(devicePixelRatio || 1, 2), mobile = false;
 let CW = .174, PITCH = .1786;
-const COPIES = Math.max(3, Math.ceil(30 / N)), M = N * COPIES;
+let COPIES = 1, M = N;
 let SPAN = M * PITCH;
 const cam = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
 const scene = new THREE.Scene(), bgScene = new THREE.Scene(), postScene = new THREE.Scene();
@@ -223,26 +229,39 @@ const glassU = { uScene: { value: rt.texture }, uSize: { value: new THREE.Vector
 postScene.add(new THREE.Mesh(quad, new THREE.ShaderMaterial({ vertexShader: S.bgVert, fragmentShader: S.glassFrag, uniforms: glassU, depthTest: false })));
 
 const loader = new THREE.TextureLoader(); loader.setCrossOrigin('anonymous');
-const tex = P.map(p => {
-  const o = { loaded: { value: 0 }, map: { value: null } };
-  o.map.value = loader.load(coverSrc(p), () => o.loaded.value = 1);
-  o.map.value.minFilter = THREE.LinearFilter; o.map.value.generateMipmaps = false;
-  return o;
-});
+const texCache = {};
+function texFor(p) {
+  if (texCache[p.id]) return texCache[p.id];
+  /* تحميل كسول: الصورة لا تُطلب حتى يقترب الكارت من الشاشة */
+  const o = { loaded: { value: 0 }, map: { value: new THREE.Texture() }, src: coverSrc(p), req: false, asp: { value: p.w && p.h ? p.w / p.h : .68 } };
+  return texCache[p.id] = o;
+}
+function wake(o) {
+  if (o.req) return; o.req = true;
+  loader.load(o.src, t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; o.map.value.image = t.image; o.map.value.minFilter = THREE.LinearFilter; o.map.value.generateMipmaps = false; o.map.value.needsUpdate = true; o.asp.value = t.image.width / t.image.height; o.loaded.value = 1; });
+}
 const geo = new THREE.PlaneGeometry(1, 1, 48, 1);
 const res = { value: new THREE.Vector2() }, uGrid = { value: 0 }, uCW = { value: CW }, uMobile = { value: 0 }, uScroll = { value: 0 };
 const cards = [];
-for (let j = 0; j < M; j++) {
-  const i = j % N;
-  const u = {
-    uX: { value: 0 }, uS: { value: 1 }, uGR: { value: new THREE.Vector4() },
-    uRev: { value: 0 }, uSeed: { value: j * 7.31 + 1 }, uHover: { value: 0 }, uAlpha: { value: 1 },
-    uTex: tex[i].map, uLoaded: tex[i].loaded, uRes: res, uGrid, uCW, uMobile, uScroll
-  };
-  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: S.cardVert, fragmentShader: S.cardFrag, uniforms: u, transparent: true, depthTest: false, side: THREE.DoubleSide }));
-  mesh.frustumCulled = false; scene.add(mesh);
-  const lab = el('span', '', `${pad(i + 1)}  ${PT(P[i]).title}`); $('#labels').appendChild(lab);
-  cards.push({ j, i, u, mesh, lab, x: 0, inside: false, revAt: -1, hover: 0, gridMain: false });
+function buildCards(list) {
+  cards.forEach(c => { scene.remove(c.mesh); c.mesh.material.dispose(); c.lab.remove(); });
+  cards.length = 0;
+  P = list; N = P.length;
+  COPIES = N < MINLOOP ? 1 : Math.max(3, Math.ceil(30 / N)); M = N * COPIES; SPAN = M * PITCH;
+  for (let j = 0; j < M; j++) {
+    const i = j % N, tx = texFor(P[i]);
+    const u = {
+      uX: { value: 0 }, uS: { value: 1 }, uGR: { value: new THREE.Vector4() },
+      uRev: { value: 0 }, uSeed: { value: j * 7.31 + 1 }, uHover: { value: 0 }, uAlpha: { value: 1 },
+      uTex: tx.map, uLoaded: tx.loaded, uAsp: tx.asp, uRes: res, uGrid, uCW, uMobile, uScroll
+    };
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: S.cardVert, fragmentShader: S.cardFrag, uniforms: u, transparent: true, depthTest: false, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false; scene.add(mesh);
+    const lab = el('span', '', `${pad(i + 1)}  ${PT(P[i]).title}`); $('#labels').appendChild(lab);
+    cards.push({ j, i, u, mesh, lab, tx, x: 0, inside: false, revAt: -1, hover: 0, gridMain: false });
+  }
+  const ul = $('#a11y'); ul.replaceChildren();
+  P.forEach(p => { const li = el('li'), b = el('button'); b.type = 'button'; b.onclick = () => go('gallery/' + p.id); b.textContent = `${PT(p).title} — ${PT(p).category}`; li.appendChild(b); ul.appendChild(li); });
 }
 
 /* ── the gold cross (real 3D, drawn over the glass) ── */
@@ -269,15 +288,17 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 function layoutGrid() {
   gridRects = [];
+  const row = (i, cols) => { const r = Math.floor(i / cols), inRow = Math.min(cols, N - r * cols); return [r, i % cols, inRow]; };
   if (mobile) {
-    const gap = 16, side = W * .07, w = (W - side * 2 - gap) / 2, h = w / .68, top = H * .19;
-    for (let i = 0; i < N; i++) gridRects.push([side + (i % 2) * (w + gap), top + Math.floor(i / 2) * (h + gap + 26), w, h]);
-    gridMax = Math.max(0, top + Math.ceil(N / 2) * (h + gap + 26) - H + 90);
+    const cols = 2, gap = 16, side = W * .07, w = (W - side * 2 - gap) / 2, h = w / .68, top = H * .19, rows = Math.ceil(N / cols);
+    for (let i = 0; i < N; i++) { const [r, c, n] = row(i, cols); gridRects.push([side + (c + (cols - n) / 2) * (w + gap), top + r * (h + gap + 26), w, h]); }
+    gridMax = Math.max(0, top + rows * (h + gap + 26) - H + 90);
   } else {
-    const cols = 3, rows = Math.ceil(N / cols), top = H * .135, gy = 30, room = H * .765;
-    let h = Math.min((room - gy) / 2, W * .19 / .68), w = h * .68, gx = Math.max(18, W * .022);
-    const x0 = (W - (cols * w + (cols - 1) * gx)) / 2, y0 = top + (room - (2 * h + gy)) / 2 + 12;
-    for (let i = 0; i < N; i++) gridRects.push([x0 + (i % cols) * (w + gx), y0 + Math.floor(i / cols) * (h + gy), w, h]);
+    const cols = N <= 4 ? Math.max(1, N) : N > 6 ? 4 : 3, rows = Math.ceil(N / cols), top = H * .16, gy = 30, room = H * .74;
+    const gx = Math.max(18, W * .022), vis = Math.min(rows, 2);
+    let h = Math.min((room - (vis - 1) * gy) / vis, ((W * .86 - (cols - 1) * gx) / cols) / .68, room * .84), w = h * .68;
+    const y0 = rows <= 2 ? top + (room - (rows * h + (rows - 1) * gy)) / 2 + 12 : top + 12;
+    for (let i = 0; i < N; i++) { const [r, c, n] = row(i, cols); const x0 = (W - (n * w + (n - 1) * gx)) / 2; gridRects.push([x0 + c * (w + gx), y0 + r * (h + gy), w, h]); }
     gridMax = Math.max(0, y0 + rows * (h + gy) - H + 40);
   }
   if (DIR < 0) gridRects.forEach(r => r[0] = W - r[0] - r[2]);
@@ -306,7 +327,7 @@ function cardPt(c, u, v) {
   const s = c.u.uS.value, k = mobile ? 1 / 1.6 : 1, x = c.u.uX.value;
   const dxn = x + (u - .5) * CW * s;
   const topY = H * ((mobile ? .26 : .217) - .03 * sstep(.30, .45, Math.abs(dxn) * k));
-  const botY = H * ((mobile ? .60 : .659) - (mobile ? .085 : .135) * sstep(.12, .39, Math.abs(x) * k));
+  const botY = H * ((mobile ? .60 : .69) - (mobile ? .085 : .135) * sstep(.12, .39, Math.abs(x) * k));
   const h = (botY - topY) * s;
   const sx = W / 2 + dxn * W, sy = (topY + botY) / 2 + (v - .5) * h;
   const r = c.u.uGR.value, g = uGrid.value;
@@ -354,7 +375,7 @@ canvas.addEventListener('pointermove', e => {
 });
 function endDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  if (e.type === 'pointerup' && !drag.moved) { const c = pick(e.clientX, e.clientY); if (c) openProject(c.i); }
+  if (e.type === 'pointerup' && !drag.moved) { const c = pick(e.clientX, e.clientY); if (c) go('gallery/' + P[c.i].id); }
   drag = null;
 }
 canvas.addEventListener('pointerup', endDrag);
@@ -364,27 +385,57 @@ addEventListener('keydown', e => {
   if (busy() || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === (DIR < 0 ? 'ArrowLeft' : 'ArrowRight') || e.key === 'ArrowDown') { if (gridTo) scrollT = Math.min(gridMax, scrollT + 120); else target = (Math.round(target / PITCH) + 1) * PITCH; }
   else if (e.key === (DIR < 0 ? 'ArrowRight' : 'ArrowLeft') || e.key === 'ArrowUp') { if (gridTo) scrollT = Math.max(0, scrollT - 120); else target = (Math.round(target / PITCH) - 1) * PITCH; }
-  else if (e.key === 'Enter' && document.activeElement === document.body && centre >= 0 && !gridTo) openProject(centre);
+  else if (e.key === 'Enter' && document.activeElement === document.body && centre >= 0 && !gridTo) go('gallery/' + P[centre].id);
 });
 crossBtn.onclick = () => {
   target = (Math.round(target / PITCH) + 2 + Math.floor(Math.random() * 3)) * PITCH; blip(220);
 };
-function setView(grid) {
-  if (!!gridTo === grid) return;
+function setView(grid, force) {
+  if (!force && !!gridTo === grid) return;
   gridTo = grid ? 1 : 0; scrollT = 0;
   document.body.classList.toggle('grid', grid);
-  document.querySelectorAll('[data-view]').forEach(b => { const on = (b.dataset.view === 'grid') === grid; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('[data-view]').forEach(b => { const on = (b.dataset.view === 'grid') === (grid && !document.body.classList.contains('fixed-grid') || (userGrid && grid)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   if (grid) {
     cards.forEach(c => c.gridMain = false);
     for (let i = 0; i < N; i++) {
       let best = null;
       for (const c of cards) if (c.i === i && (!best || Math.abs(c.x) < Math.abs(best.x))) best = c;
-      best.gridMain = true;
+      if (best) best.gridMain = true;
     }
   }
   cards.forEach(c => { if (Math.abs(c.x) < .9 || c.gridMain) c.revAt = now + Math.random() * .12; });
 }
-document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { setView(b.dataset.view === 'grid'); b.blur(); });
+function setFilter(f) {
+  if (!f || !window.FILTERS.includes(f)) f = 'all';
+  filter = f;
+  buildCards(f === 'all' ? ALL.slice() : ALL.filter(p => p.cat === f));
+  pos = target = 0; centre = -1; scrollT = scrollPos = 0;
+  const fixed = N < MINLOOP;
+  document.body.classList.toggle('fixed-grid', fixed);
+  layoutGrid();
+  setView(fixed || userGrid, true);
+  syncFilterUI();
+}
+window.APP.setFilter = f => setFilter(f);
+window.APP.filter = () => filter;
+window.APP.list = () => P;
+window.APP.focusId = id => {
+  const i = P.findIndex(p => p.id === id); if (i < 0 || gridTo) return;
+  const cur = Math.round(target / PITCH); let d = (((i - cur) % N) + N) % N; if (d > N / 2) d -= N;
+  target = (cur + d) * PITCH;
+};
+function syncFilterUI() {
+  const b = $('#filter-btn'); if (!b) return;
+  $('#filter-label').textContent = L.ui.filters[filter];
+  document.querySelectorAll('[data-filter]').forEach(c => { const on = c.dataset.filter === filter; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.textContent = L.ui.filters[c.dataset.filter] + ' · ' + pad(c.dataset.filter === 'all' ? ALL.length : ALL.filter(p => p.cat === c.dataset.filter).length); });
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { userGrid = b.dataset.view === 'grid'; setView(userGrid); b.blur(); });
+const fb = $('#filter-btn'), fp = $('#filter-pop');
+const toggleFilter = open => { fp.hidden = !open; fb.setAttribute('aria-expanded', open); };
+fb.onclick = e => { e.stopPropagation(); toggleFilter(fp.hidden); };
+fp.addEventListener('click', e => { const c = e.target.closest('[data-filter]'); if (c) { setFilter(c.dataset.filter); toggleFilter(false); } });
+addEventListener('click', e => { if (!fp.hidden && !e.target.closest('#filter-pop')) toggleFilter(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !fp.hidden) toggleFilter(false); });
 
 /* ── title / counter ── */
 const titleEl = $('#title'), countEl = $('#count'), catEl = $('#cat'), tick = $('#tick');
@@ -457,6 +508,7 @@ function step(ts) {
   for (const c of cards) {
     const x = DIR * wrap(c.j * PITCH - pos);
     c.x = x; c.u.uX.value = x;
+    if (!c.tx.req && (gridTo || Math.abs(x) < 1.1)) wake(c.tx);
     if (!best || Math.abs(x) < Math.abs(best.x)) best = c;
     const inside = Math.abs(x) < vis();
     if (inside && !c.inside && now > 2.2) c.revAt = now + Math.random() * .12;
@@ -476,12 +528,19 @@ function step(ts) {
     c.mesh.renderOrder = c.gridMain ? 2 : 1;
     if (c.mesh.visible && alpha > .2) {
       const rtl = DIR < 0;
-      const a = cardPt(c, rtl ? .88 : 0, 0), b = cardPt(c, rtl ? 1 : .12, 0);
+      /* حدود الصورة الفعلية داخل الخانة (Contain) — الاسم يلتصق بها لا بالخانة */
+      const sw = Math.hypot(cardPt(c, 1, .5)[0] - cardPt(c, 0, .5)[0], cardPt(c, 1, .5)[1] - cardPt(c, 0, .5)[1]);
+      const sh = Math.hypot(cardPt(c, .5, 1)[0] - cardPt(c, .5, 0)[0], cardPt(c, .5, 1)[1] - cardPt(c, .5, 0)[1]);
+      const sa = sw / Math.max(sh, 1), ia = c.tx.asp.value;
+      const fw = ia > sa ? 1 : ia / sa, fh = ia > sa ? sa / ia : 1;
+      const u0 = .5 - fw / 2, u1 = .5 + fw / 2, v0 = .5 - fh / 2;
+      const a = cardPt(c, u0, v0), b = cardPt(c, u1, v0);
       const o = rtl ? b : a;
       const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
       c.lab.style.opacity = alpha * sstep(.6, 1, rev);
+      c.lab.style.width = Math.max(40, sw * fw) + 'px';
       c.lab.style.transformOrigin = rtl ? '100% 100%' : '0 100%';
-      c.lab.style.transform = `translate(${o[0] + (rtl ? -2 : 2)}px,${o[1] - H * .006}px) translate(${rtl ? '-100%' : '0'},-100%) rotate(${ang}rad)`;
+      c.lab.style.transform = `translate(${o[0]}px,${o[1] - 10}px) translate(${rtl ? '-100%' : '0'},-100%) rotate(${ang}rad)`;
     } else c.lab.style.opacity = 0;
   }
 
@@ -520,8 +579,9 @@ function step(ts) {
   }
 }
 resize();
+setFilter('all');
 (document.fonts && document.fonts.ready || Promise.resolve()).then(() => {
   requestAnimationFrame(ts => { t0 = last = ts; requestAnimationFrame(step); });
 });
-window.__lab = { get pos() { return pos; }, get centre() { return centre; }, set target(v) { target = v; }, get target() { return target; }, cards, cardPt, openProject, setView };
+window.__lab = { get pos() { return pos; }, get centre() { return centre; }, set target(v) { target = v; }, get target() { return target; }, cards, cardPt, setView, setFilter, get N() { return N; }, get filter() { return filter; }, get items() { return P; } };
 })();

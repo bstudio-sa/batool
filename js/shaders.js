@@ -12,7 +12,7 @@ void main(){
   float k = mix(1.0, 1.0/1.6, uMobile);
   float dxn = uX + position.x * uCW * uS;
   float topY = H * (mix(.217, .26, uMobile) - .03 * smoothstep(.30, .45, abs(dxn) * k));
-  float botY = H * (mix(.659, .60, uMobile) - mix(.135, .085, uMobile) * smoothstep(.12, .39, abs(uX) * k));
+  float botY = H * (mix(.69, .60, uMobile) - mix(.135, .085, uMobile) * smoothstep(.12, .39, abs(uX) * k));
   float cy = (topY + botY) * .5;
   float h = (botY - topY) * uS;
   vec2 strip = vec2(W * .5 + dxn * W, cy + (v - .5) * h);
@@ -27,30 +27,31 @@ void main(){
 cardFrag: `
 precision highp float;
 uniform sampler2D uTex;
-uniform float uRev, uSeed, uLoaded, uHover, uAlpha;
+uniform float uRev, uSeed, uLoaded, uHover, uAlpha, uAsp;
 varying vec2 vUv;
 varying vec2 vSize;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 fitUv(vec2 q){
-  float a = vSize.x / max(vSize.y, 1.0);
-  float t = .68027;
-  vec2 s = a > t ? vec2(1.0, t / a) : vec2(a / t, 1.0);
-  vec2 r = (q - .5) * s + .5;
-  return vec2(r.x, 1.0 - r.y);
+/* Contain: التصميم يظهر كاملًا بنسبته الأصلية داخل خانة البطاقة، بلا قص ولا خلفيات تعبئة */
+vec2 imgSize(){
+  float sa = vSize.x / max(vSize.y, 1.0);
+  return uAsp > sa ? vec2(vSize.x, vSize.x / uAsp) : vec2(vSize.y * uAsp, vSize.y);
 }
+vec2 texUv(vec2 r){ return vec2(r.x, 1.0 - r.y); }
 void main(){
   vec2 p = (vUv - .5) * vSize;
-  float rad = vSize.x * .048;
-  vec2 q = abs(p) - vSize * .5 + rad;
+  vec2 isz = imgSize();
+  float rad = min(isz.x, isz.y) * .05;
+  vec2 q = abs(p) - isz * .5 + rad;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
   float a = 1.0 - smoothstep(-.8, .8, d);
-  vec3 col = uLoaded > .5 ? texture2D(uTex, fitUv(vUv)).rgb : vec3(.05);
+  vec2 r = clamp(p / isz + .5, 0.0, 1.0);
+  vec3 col = uLoaded > .5 ? texture2D(uTex, texUv(r)).rgb : vec3(.05);
   vec2 g = vec2(5.0, 7.0);
-  vec2 cell = floor(vUv * g);
-  float r = hash(cell + uSeed) * .92 + .04;
-  if (r > uRev) col = vec3(.043, .043, .058);
-  else if (uRev - r < .12 && uRev < .999 && uLoaded > .5) {
-    vec3 px = texture2D(uTex, fitUv((cell + .5) / g)).rgb * .8;
+  vec2 cell = floor(r * g);
+  float rr = hash(cell + uSeed) * .92 + .04;
+  if (rr > uRev) col = vec3(.043, .043, .058);
+  else if (uRev - rr < .12 && uRev < .999 && uLoaded > .5) {
+    vec3 px = texture2D(uTex, texUv((cell + .5) / g)).rgb * .8;
     col = mix(col, px, .85);
   }
   col *= 1.0 + .08 * uHover;
