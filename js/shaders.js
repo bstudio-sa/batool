@@ -1,6 +1,6 @@
 window.SHADERS = {
 cardVert: `
-uniform float uX, uS, uGrid, uCW, uMobile, uScroll;
+uniform float uX, uS, uGrid, uCW, uMobile, uScroll, uTopF, uBotF, uK, uAng;
 uniform vec2 uRes;
 uniform vec4 uGR;
 varying vec2 vUv;
@@ -10,24 +10,30 @@ void main(){
   float v = .5 - position.y;
   float W = uRes.x, H = uRes.y;
   float k = mix(1.0, 1.0/1.6, uMobile);
-  float dxn = uX + position.x * uCW * uS;
-  float topY = H * (mix(.217, .26, uMobile) - .03 * smoothstep(.30, .45, abs(dxn) * k));
-  float botY = H * (mix(.69, .60, uMobile) - mix(.135, .085, uMobile) * smoothstep(.12, .39, abs(uX) * k));
+  float sk = uS * uK;
+  float dxn = uX + position.x * uCW * sk;
+  float topY = H * (uTopF - .03 * smoothstep(.30, .45, abs(dxn) * k));
+  float botY = H * (uBotF - mix(.135, .085, uMobile) * smoothstep(.12, .39, abs(uX) * k));
   float cy = (topY + botY) * .5;
-  float h = (botY - topY) * uS;
-  vec2 strip = vec2(W * .5 + dxn * W, cy + (v - .5) * h);
+  float h = (botY - topY) * sk;
+  /* Coverflow: دوران Y مع منظور — البطاقة المركزية مستقيمة، والجانبية تميل نحو المركز بحسب المسافة المستمرة */
+  float px = position.x * uCW * W * sk;
+  float ang = uAng;
+  float z = -sign(uX) * px * sin(ang);
+  float pf = 1.0 / (1.0 + z / (H * 1.1));
+  vec2 strip = vec2(W * .5 + uX * W + px * cos(ang) * pf, cy + (v - .5) * h * pf);
   vec2 gsz = uGR.zw * uS;
   vec2 grid = uGR.xy + uGR.zw * .5 + (vec2(u, v) - .5) * gsz - vec2(0.0, uScroll);
   vec2 p = mix(strip, grid, uGrid);
   vUv = vec2(u, v);
-  vSize = mix(vec2(uCW * W * uS, h), gsz, uGrid);
+  vSize = mix(vec2(uCW * W * sk, h), gsz, uGrid);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`,
 
 cardFrag: `
 precision highp float;
 uniform sampler2D uTex;
-uniform float uRev, uSeed, uLoaded, uHover, uAlpha, uAsp;
+uniform float uRev, uSeed, uLoaded, uHover, uAlpha, uAsp, uDim;
 varying vec2 vUv;
 varying vec2 vSize;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -54,7 +60,7 @@ void main(){
     vec3 px = texture2D(uTex, texUv((cell + .5) / g)).rgb * .8;
     col = mix(col, px, .85);
   }
-  col *= 1.0 + .08 * uHover;
+  col *= uDim * (1.0 + .08 * uHover);
   gl_FragColor = vec4(col, a * uAlpha);
 }`,
 

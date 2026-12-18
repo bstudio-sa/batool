@@ -241,25 +241,28 @@ function wake(o) {
   loader.load(o.src, t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; o.map.value.image = t.image; o.map.value.minFilter = THREE.LinearFilter; o.map.value.generateMipmaps = false; o.map.value.needsUpdate = true; o.asp.value = t.image.width / t.image.height; o.loaded.value = 1; });
 }
 const geo = new THREE.PlaneGeometry(1, 1, 48, 1);
+const uTopF = { value: .217 }, uBotF = { value: .66 }, uAng = { value: .5 };
+let MAXANG = .6;
 const res = { value: new THREE.Vector2() }, uGrid = { value: 0 }, uCW = { value: CW }, uMobile = { value: 0 }, uScroll = { value: 0 };
 const cards = [];
 function buildCards(list) {
   cards.forEach(c => { scene.remove(c.mesh); c.mesh.material.dispose(); c.lab.remove(); });
   cards.length = 0;
   P = list; N = P.length;
-  COPIES = N < MINLOOP ? 1 : Math.max(3, Math.ceil(30 / N)); M = N * COPIES; SPAN = M * PITCH;
+  COPIES = N < MINLOOP ? 1 : Math.max(3, Math.ceil(30 / N)); M = N * COPIES;
   for (let j = 0; j < M; j++) {
     const i = j % N, tx = texFor(P[i]);
     const u = {
       uX: { value: 0 }, uS: { value: 1 }, uGR: { value: new THREE.Vector4() },
       uRev: { value: 0 }, uSeed: { value: j * 7.31 + 1 }, uHover: { value: 0 }, uAlpha: { value: 1 },
-      uTex: tx.map, uLoaded: tx.loaded, uAsp: tx.asp, uRes: res, uGrid, uCW, uMobile, uScroll
+      uTex: tx.map, uLoaded: tx.loaded, uAsp: tx.asp, uAng: { value: 0 }, uK: { value: 1 }, uDim: { value: 1 }, uRes: res, uGrid, uCW, uMobile, uScroll, uTopF, uBotF
     };
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: S.cardVert, fragmentShader: S.cardFrag, uniforms: u, transparent: true, depthTest: false, side: THREE.DoubleSide }));
     mesh.frustumCulled = false; scene.add(mesh);
     const lab = el('span', '', `${pad(i + 1)}  ${PT(P[i]).title}`); $('#labels').appendChild(lab);
     cards.push({ j, i, u, mesh, lab, tx, x: 0, inside: false, revAt: -1, hover: 0, gridMain: false });
   }
+  layoutStrip();
   const ul = $('#a11y'); ul.replaceChildren();
   P.forEach(p => { const li = el('li'), b = el('button'); b.type = 'button'; b.onclick = () => go('gallery/' + p.id); b.textContent = `${PT(p).title} — ${PT(p).category}`; li.appendChild(b); ul.appendChild(li); });
 }
@@ -304,19 +307,76 @@ function layoutGrid() {
   if (DIR < 0) gridRects.forEach(r => r[0] = W - r[0] - r[2]);
   scrollT = Math.min(scrollT, gridMax);
 }
+/* ── تخطيط ديناميكي: المساحات تُحسب من الارتفاع الفعلي لشريط التنقل والأزرار والعنوان السفلي ── */
+function vlayout() {
+  const q = s => document.querySelector(s);
+  const nv = q('.n-view'), fb = $('#filter-btn');
+  if (!nv || !fb || !nv.offsetWidth) return;
+  const ctrlB = Math.max(nv.getBoundingClientRect().bottom, fb.getBoundingClientRect().bottom);
+  const top = ctrlB + 32;                                 // لا أسماء فوق البطاقات: ≥32px تحت أزرار التصنيف
+  const cs = getComputedStyle(titleEl), fsz = parseFloat(cs.fontSize) || 40;
+  const lh = parseFloat(cs.lineHeight) || fsz * 1.2;
+  const titleTop = parseFloat(cs.top) - lh / 2;
+  const c = crossBtn.offsetHeight || 64, g = Math.max(24, .03 * H);
+  const avail = titleTop - top - c - 2 * g;
+  MAXANG = mobile ? .45 : .6;
+  /* البطاقة المركزية = 100%: تأخذ ~50% من ارتفاع الشاشة (أو المتاح)، والجانبيات 75% ثم 55% */
+  const slotA = Math.max(H * .3, Math.min(avail, H * .5));
+  const slotW = mobile ? W * .68 : Math.min(W * (W / H < 1.1 ? .6 : .42), slotA * 1.5);
+  CW = slotW / W; uCW.value = CW;
+  const e = Math.max(0, avail - slotA) / 3;               // الفائض يُوزَّع: فوق المعرض، قبل +، بعد +
+  const cyc = top + e + slotA / 2;
+  uTopF.value = (cyc - slotA / 2) / H; uBotF.value = (cyc + slotA / 2) / H;
+  crossBtn.style.top = (top + e + slotA + g + e + c / 2) + 'px';
+}
+/* مسافات أفقية موحّدة بين الحواف الفعلية للتصاميم */
+let GAPPX = 20;
+/* عرض الصورة الفعلي (بعد Contain) لكل بطاقة بمقياس 100% — المسافات تُحسب من حدود الصور لا من الخانات */
+function layoutStrip() {
+  if (!N) return;
+  const slotH = (uBotF.value - uTopF.value) * H, slotW = CW * W, sa = slotW / slotH;
+  GAPPX = mobile ? 12 : Math.max(18, .016 * W);
+  for (const c of cards) { const p = P[c.j % N], ia = p.w && p.h ? p.w / p.h : .68; c.vw = ia > sa ? slotW : slotH * ia; c.k = 1; }
+}
+/* منحنى الأحجام: 100% / 75% / 55% / 38% … مع تدرّج ناعم بين العقد */
+const SNODE = [1, .75, .55, .38, .26, .2];
+function profile(a) { const i = Math.min(Math.floor(a), SNODE.length - 2), f = Math.min(1, a - i), e = f * f * (3 - 2 * f); return SNODE[i] + (SNODE[i + 1] - SNODE[i]) * e; }
+/* Virtualized infinite carousel: تُحسب وتُرسم فقط البطاقات القريبة من المركز، مهما كان عدد الأعمال */
+function coverLayout(p) {
+  const win = [];
+  for (const c of cards) {
+    let s = c.j - p; s -= Math.round(s / M) * M; c.s = s;
+    if (Math.abs(s) < 4.2) win.push(c); else { c.sc = .2; c.xT = Math.sign(s) * 3; c.ang = 0; }
+  }
+  win.sort((a, b) => a.s - b.s);
+  const gap = GAPPX / W;
+  for (const c of win) {
+    const a = Math.abs(c.s), t = Math.min(1, a / 1.3);
+    c.sc = profile(a); c.ang = MAXANG * t * t * (3 - 2 * t);
+    c.w = c.vw * c.sc * Math.cos(c.ang) / W;
+  }
+  const sp = (a, b) => (a.w + b.w) / 2 + gap;
+  let r = win.findIndex(c => c.s >= 0); if (r < 0) r = win.length;
+  if (r > 0 && r < win.length) {
+    const d = sp(win[r - 1], win[r]); win[r].xT = win[r].s / (win[r].s - win[r - 1].s) * d; win[r - 1].xT = win[r].xT - d;
+    for (let i = r + 1; i < win.length; i++) win[i].xT = win[i - 1].xT + sp(win[i - 1], win[i]);
+    for (let i = r - 2; i >= 0; i--) win[i].xT = win[i + 1].xT - sp(win[i], win[i + 1]);
+  }
+}
 function resize() {
   W = innerWidth; H = innerHeight;
   mobile = W < 760; uMobile.value = mobile ? 1 : 0;
   const tablet = !mobile && W / H < 1.1;
   CW = mobile ? .50 : tablet ? .235 : .174;
   PITCH = mobile ? .518 : tablet ? .241 : .1786;
-  SPAN = M * PITCH; uCW.value = CW;
+  uCW.value = CW;
   dpr = maxDpr;
   renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
   rt.setSize(Math.round(W * dpr), Math.round(H * dpr));
   glassU.uSize.value.set(Math.round(W * dpr), Math.round(H * dpr));
   res.value.set(W, H);
   cam.right = W; cam.bottom = H; cam.updateProjectionMatrix();
+  vlayout(); layoutStrip();
   layoutGrid();
   crossBox = crossBtn.getBoundingClientRect();
 }
@@ -324,23 +384,29 @@ addEventListener('resize', resize);
 
 /* CPU mirror of the vertex maths — used for labels and picking */
 function cardPt(c, u, v) {
-  const s = c.u.uS.value, k = mobile ? 1 / 1.6 : 1, x = c.u.uX.value;
-  const dxn = x + (u - .5) * CW * s;
-  const topY = H * ((mobile ? .26 : .217) - .03 * sstep(.30, .45, Math.abs(dxn) * k));
-  const botY = H * ((mobile ? .60 : .69) - (mobile ? .085 : .135) * sstep(.12, .39, Math.abs(x) * k));
-  const h = (botY - topY) * s;
-  const sx = W / 2 + dxn * W, sy = (topY + botY) / 2 + (v - .5) * h;
+  const s = c.u.uS.value, K = c.u.uK.value, sk = s * K, k = mobile ? 1 / 1.6 : 1, x = c.u.uX.value;
+  const dxn = x + (u - .5) * CW * sk;
+  const topY = H * (uTopF.value - .03 * sstep(.30, .45, Math.abs(dxn) * k));
+  const botY = H * (uBotF.value - (mobile ? .085 : .135) * sstep(.12, .39, Math.abs(x) * k));
+  const h = (botY - topY) * sk;
+  const px = (u - .5) * CW * W * sk, ang = c.u.uAng.value;
+  const z = -Math.sign(x) * px * Math.sin(ang), pf = 1 / (1 + z / (H * 1.1));
+  const sx = W / 2 + x * W + px * Math.cos(ang) * pf, sy = (topY + botY) / 2 + (v - .5) * h * pf;
   const r = c.u.uGR.value, g = uGrid.value;
   const gx = r.x + r.z / 2 + (u - .5) * r.z * s, gy = r.y + r.w / 2 + (v - .5) * r.w * s - uScroll.value;
   return [mix(sx, gx, g), mix(sy, gy, g)];
 }
 function pick(px, py) {
-  for (const c of cards) {
+  const sa = CW * W / Math.max(1, (uBotF.value - uTopF.value) * H);
+  for (const c of cards.slice().sort((p, q) => Math.abs(p.x) - Math.abs(q.x))) {
     if (c.u.uAlpha.value < .5 || (gridTo ? !c.gridMain : Math.abs(c.x) > .75)) continue;
-    const a = cardPt(c, 0, 0), b = cardPt(c, 1, 0);
-    if (px < a[0] || px > b[0]) continue;
-    const u = (px - a[0]) / (b[0] - a[0]);
-    if (py >= cardPt(c, u, 0)[1] && py <= cardPt(c, u, 1)[1]) return c;
+    /* الالتقاط بحدود الصورة الفعلية لا بالخانة */
+    let u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+    if (!gridTo) { const ia = c.tx.asp.value, fw = ia > sa ? 1 : ia / sa, fh = ia > sa ? sa / ia : 1; u0 = .5 - fw / 2; u1 = .5 + fw / 2; v0 = .5 - fh / 2; v1 = .5 + fh / 2; }
+    const a = cardPt(c, u0, v0), b = cardPt(c, u1, v0);
+    if (px < Math.min(a[0], b[0]) || px > Math.max(a[0], b[0])) continue;
+    const u = u0 + (px - a[0]) / (b[0] - a[0]) * (u1 - u0);
+    if (py >= cardPt(c, u, v0)[1] && py <= cardPt(c, u, v1)[1]) return c;
   }
   return null;
 }
@@ -352,9 +418,9 @@ addEventListener('wheel', e => {
   let d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX * (gridTo ? 1 : DIR) : e.deltaY;
   if (e.deltaMode === 1) d *= 16;
   if (gridTo) { scrollT = Math.min(gridMax, Math.max(0, scrollT + d)); return; }
-  target += d * .00042 * (mobile ? 2 : 1);
+  target += d * .00042 * (mobile ? 2 : 1); snapAt = performance.now() + 160;
 }, { passive: true });
-let drag = null, hovered = null;
+let drag = null, hovered = null, snapAt = 0;
 canvas.addEventListener('pointerdown', e => {
   if (drag || busy()) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: target, sStart: scrollT, moved: false };
@@ -375,8 +441,8 @@ canvas.addEventListener('pointermove', e => {
 });
 function endDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  if (e.type === 'pointerup' && !drag.moved) { const c = pick(e.clientX, e.clientY); if (c) go('gallery/' + P[c.i].id); }
-  drag = null;
+  if (e.type === 'pointerup' && !drag.moved) { const c = pick(e.clientX, e.clientY); if (c) { if (c.i === centre && Math.abs(c.x) < PITCH * .5 || gridTo) go('gallery/' + P[c.i].id); else { const cur = Math.round(target / PITCH); let d = (((c.j - cur) % M) + M) % M; if (d > M / 2) d -= M; target = (cur + d) * PITCH; } } }
+  drag = null; snapAt = performance.now() + 120;
 }
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
@@ -464,7 +530,7 @@ langHooks.push(() => {
     catEl.textContent = PT(P[centre]).category;
     placeTick(); setTitle(PT(P[centre]).title);
   }
-  layoutGrid(); crossBox = crossBtn.getBoundingClientRect();
+  vlayout(); layoutStrip(); layoutGrid(); crossBox = crossBtn.getBoundingClientRect();
 });
 
 /* ── adaptive quality ── */
@@ -495,6 +561,7 @@ function step(ts) {
   now = (ts - t0) / 1000; frame++;
   const rm = reduced.matches;
 
+  if (snapAt && !drag && !gridTo && performance.now() > snapAt) { snapAt = 0; target = Math.round(target / PITCH) * PITCH; }   // مغناطيس: أقرب تصميم يستقر في المنتصف
   const prev = pos;
   pos += (target - pos) * (rm ? 1 : 1 - Math.pow(1 - .12, dt * 30));
   gridT += (gridTo - gridT) * (rm ? 1 : 1 - Math.pow(.88, dt * 60));
@@ -504,10 +571,14 @@ function step(ts) {
   glassU.uRim.value = mix(1, mobile ? .12 : .35, gridT);
   glassU.uT.value = rm ? 2 : now;
 
+  coverLayout(pos / PITCH);
   let best = null;
   for (const c of cards) {
-    const x = DIR * wrap(c.j * PITCH - pos);
+    const ax = Math.abs(c.s), x = DIR * c.xT;
     c.x = x; c.u.uX.value = x;
+    c.u.uK.value = c.sc; c.u.uAng.value = c.ang;
+    c.u.uDim.value = 1 - .34 * sstep(.05, 2.6, ax);
+    c.fade = 1 - sstep(2.0, 2.9, ax);
     if (!c.tx.req && (gridTo || Math.abs(x) < 1.1)) wake(c.tx);
     if (!best || Math.abs(x) < Math.abs(best.x)) best = c;
     const inside = Math.abs(x) < vis();
@@ -522,10 +593,10 @@ function step(ts) {
     c.u.uHover.value = c.hover; c.u.uS.value = 1 + .015 * c.hover;
     if (c.gridMain) c.u.uGR.value.fromArray(gridRects[c.i]);
     else c.u.uGR.value.set(W / 2 + x * W - CW * W / 2, H * .22, CW * W, H * .43);
-    const alpha = c.gridMain ? 1 : 1 - gridT;
+    const alpha = c.gridMain ? 1 : (1 - gridT) * c.fade;
     c.u.uAlpha.value = alpha;
-    c.mesh.visible = alpha > .01 && (Math.abs(x) < 1.3 || (c.gridMain && gridT > .01));
-    c.mesh.renderOrder = c.gridMain ? 2 : 1;
+    c.mesh.visible = alpha > .01 && (Math.abs(c.s) < 3.2 || (c.gridMain && gridT > .01));
+    c.mesh.renderOrder = c.gridMain ? 2 : 10 + Math.round((5 - Math.min(5, ax)) * 100);   // الأقرب للمركز أعلى أولوية
     if (c.mesh.visible && alpha > .2) {
       const rtl = DIR < 0;
       /* حدود الصورة الفعلية داخل الخانة (Contain) — الاسم يلتصق بها لا بالخانة */
@@ -537,7 +608,7 @@ function step(ts) {
       const a = cardPt(c, u0, v0), b = cardPt(c, u1, v0);
       const o = rtl ? b : a;
       const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      c.lab.style.opacity = alpha * sstep(.6, 1, rev);
+      c.lab.style.opacity = alpha * sstep(.6, 1, rev) * sstep(.3, 1, gridT);   // لا أسماء فوق بطاقات المعرض المنحني
       c.lab.style.width = Math.max(40, sw * fw) + 'px';
       c.lab.style.transformOrigin = rtl ? '100% 100%' : '0 100%';
       c.lab.style.transform = `translate(${o[0]}px,${o[1] - 10}px) translate(${rtl ? '-100%' : '0'},-100%) rotate(${ang}rad)`;
@@ -580,7 +651,7 @@ function step(ts) {
 }
 resize();
 setFilter('all');
-(document.fonts && document.fonts.ready || Promise.resolve()).then(() => {
+(document.fonts && document.fonts.ready || Promise.resolve()).then(() => { vlayout(); layoutStrip(); crossBox = crossBtn.getBoundingClientRect();
   requestAnimationFrame(ts => { t0 = last = ts; requestAnimationFrame(step); });
 });
 window.__lab = { get pos() { return pos; }, get centre() { return centre; }, set target(v) { target = v; }, get target() { return target; }, cards, cardPt, setView, setFilter, get N() { return N; }, get filter() { return filter; }, get items() { return P; } };

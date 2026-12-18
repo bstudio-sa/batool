@@ -32,18 +32,18 @@ button,a{color:inherit;font:inherit;background:none;border:0;text-decoration:non
 .n-talk{left:67.5%;top:2.2%}
 
 #labels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-#labels span{position:absolute;left:0;top:0;transform-origin:0 100%;font-size:max(8px,.62vw);letter-spacing:.06em;color:rgba(246,235,221,.62);white-space:normal;line-height:1.3;overflow-wrap:anywhere;will-change:transform,opacity}
+#labels span{position:absolute;left:0;top:0;transform-origin:0 100%;font-size:max(10px,.7vw);letter-spacing:.05em;color:rgba(246,235,221,.88);text-shadow:0 1px 6px rgba(10,5,6,.85);white-space:normal;line-height:1.3;overflow-wrap:anywhere;will-change:transform,opacity}
 
 #hud{transition:opacity .5s var(--ease)}
 body.grid #hud{opacity:0;pointer-events:none}
 body.grid #cross{pointer-events:none}
-#title{position:fixed;z-index:2;left:29%;top:85.2%;transform:translateY(-50%);font-size:4.2vw;font-weight:400;letter-spacing:.02em;white-space:pre;line-height:1;pointer-events:none}
+#title{position:fixed;z-index:2;left:29%;top:85.2%;transform:translateY(-50%);font-size:3.57vw;font-weight:400;letter-spacing:.02em;white-space:pre;line-height:1;pointer-events:none}
 #meta{position:fixed;z-index:2;left:29.1%;top:91.6%;display:flex;align-items:center;gap:1.2vw;font-size:max(9px,.74vw);letter-spacing:.04em;text-transform:uppercase;pointer-events:none}
 #count{color:var(--gold)}
 #rule{position:relative;width:9vw;height:1px;background:rgba(246,235,221,.5)}
 #tick{position:absolute;top:-3px;left:0;width:1px;height:7px;background:var(--gold);transition:left .6s var(--ease)}
 #cat{color:var(--mute)}
-#cross{position:fixed;z-index:2;left:50%;top:75%;width:6.5vw;height:6.5vw;min-width:56px;min-height:56px;transform:translate(-50%,-50%);border-radius:50%}
+#cross{position:fixed;z-index:2;left:50%;top:75%;width:4.9vw;height:4.9vw;min-width:42px;min-height:42px;transform:translate(-50%,-50%);border-radius:50%}
 
 #foot{position:fixed;z-index:3;left:0;right:0;bottom:2.1%;height:1em;pointer-events:none}
 #foot>*{position:absolute;bottom:0;white-space:nowrap}
@@ -144,11 +144,11 @@ body.no-webgl,html.no-webgl{height:auto;overflow-y:auto}
   .n-right{left:auto;right:5%;top:calc(3% + env(safe-area-inset-top));flex-direction:column;align-items:flex-end;gap:14px;font-size:10px}
   .n-right button{font-size:10px}
   .n-talk{left:5%;top:calc(3% + env(safe-area-inset-top));font-size:10px}
-  #title{left:6%;top:79.5%;font-size:9.4vw}
+  #title{left:6%;top:79.5%;font-size:8vw}
   #meta{left:6%;top:86%;right:6%;flex-wrap:wrap;gap:8px 12px;font-size:10px}
   #rule{width:42vw}
   #cat{width:100%}
-  #cross{left:50%;top:68.5%;width:64px;height:64px}
+  #cross{left:50%;top:68.5%;width:48px;height:48px}
   .f-role,.f-copy{display:none}
   .f-loc{left:auto;right:5%;transform:none;font-size:8px}
   #sfx{left:6%;font-size:9px}
@@ -209,7 +209,7 @@ html[lang=ar] .ui{font-size:max(11px,.84vw)}
 html[lang=ar] .n-logo,html[lang=ar] .p-name .ar{font-family:'Handicrafts'}
 html[lang=ar] #title{line-height:1.45;font-weight:500}
 html[lang=ar] #meta{font-size:max(11px,.84vw)}
-html[lang=ar] #labels span{font-size:max(10px,.7vw)}
+html[lang=ar] #labels span{font-size:max(11.5px,.8vw)}
 html[lang=ar] .d-info h2{line-height:1.45;font-weight:500}
 html[lang=ar] .d-sec>header h3{line-height:1.45}
 html[lang=ar] .d-text,html[lang=ar] .d-sec>header p,html[lang=ar] .p-lead{line-height:1.95}
