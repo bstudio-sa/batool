@@ -313,16 +313,16 @@ function vlayout() {
   const nv = q('.n-view'), fb = $('#filter-btn');
   if (!nv || !fb || !nv.offsetWidth) return;
   const ctrlB = Math.max(nv.getBoundingClientRect().bottom, fb.getBoundingClientRect().bottom);
-  const top = ctrlB + 32;                                 // لا أسماء فوق البطاقات: ≥32px تحت أزرار التصنيف
+  const top = ctrlB + (!mobile && H < 700 ? 16 : 32);                                 // لا أسماء فوق البطاقات: ≥32px تحت أزرار التصنيف
   const cs = getComputedStyle(titleEl), fsz = parseFloat(cs.fontSize) || 40;
   const lh = parseFloat(cs.lineHeight) || fsz * 1.2;
   const titleTop = parseFloat(cs.top) - lh / 2;
-  const c = crossBtn.offsetHeight || 64, g = Math.max(24, .03 * H);
+  const c = crossBtn.offsetHeight || 64, g = mobile ? Math.max(24, .03 * H) : Math.max(10, .022 * H);
   const avail = titleTop - top - c - 2 * g;
   MAXANG = mobile ? .45 : .6;
   /* البطاقة المركزية = 100%: تأخذ ~50% من ارتفاع الشاشة (أو المتاح)، والجانبيات 75% ثم 55% */
   const slotA = Math.max(H * .3, Math.min(avail, H * .5));
-  const slotW = mobile ? W * .68 : Math.min(W * (W / H < 1.1 ? .6 : .42), slotA * 1.5);
+  const slotW = mobile ? W * .68 : Math.min(W * (W / H < 1.1 ? .6 : .36), slotA * 1.3);
   CW = slotW / W; uCW.value = CW;
   const e = Math.max(0, avail - slotA) / 3;               // الفائض يُوزَّع: فوق المعرض، قبل +، بعد +
   const cyc = top + e + slotA / 2;
@@ -335,7 +335,9 @@ let GAPPX = 20;
 function layoutStrip() {
   if (!N) return;
   const slotH = (uBotF.value - uTopF.value) * H, slotW = CW * W, sa = slotW / slotH;
-  GAPPX = mobile ? 12 : Math.max(18, .016 * W);
+  /* الكمبيوتر/التابلت الأفقي: المسافة بين البطاقات تُوزَّع ليغطي الخمسة ~80% من عرض الشاشة */
+  const nw = Math.min(slotW, slotH * .6);
+  GAPPX = mobile ? 12 : Math.max(20, Math.min(.06 * W, (.8 * W - 3.6 * nw) / 4));
   for (const c of cards) { const p = P[c.j % N], ia = p.w && p.h ? p.w / p.h : .68; c.vw = ia > sa ? slotW : slotH * ia; c.k = 1; }
 }
 /* منحنى الأحجام: 100% / 75% / 55% / 38% … مع تدرّج ناعم بين العقد */
@@ -578,7 +580,7 @@ function step(ts) {
     c.x = x; c.u.uX.value = x;
     c.u.uK.value = c.sc; c.u.uAng.value = c.ang;
     c.u.uDim.value = 1 - .34 * sstep(.05, 2.6, ax);
-    c.fade = 1 - sstep(2.0, 2.9, ax);
+    c.fade = 1 - sstep(2.05, 2.6, ax);
     if (!c.tx.req && (gridTo || Math.abs(x) < 1.1)) wake(c.tx);
     if (!best || Math.abs(x) < Math.abs(best.x)) best = c;
     const inside = Math.abs(x) < vis();
