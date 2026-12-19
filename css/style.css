@@ -563,3 +563,8 @@ html[lang=ar] .sheet .d-bar{font-size:max(14px,1vw)}
   [dir=rtl] #title{left:50%;right:auto}
   [dir=rtl] #meta{left:50%;right:auto}
 }
+/* شاشات قصيرة (<600px ارتفاعًا): عنوان أصغر 10% ومسافة أوضح بين العداد والتذييل */
+@media (min-width:760px) and (max-height:599px){
+  #title{font-size:3.213vw;top:83.6%}
+  #meta{top:89.4%}
+}
